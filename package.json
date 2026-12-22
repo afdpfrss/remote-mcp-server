@@ -1,0 +1,30 @@
+{
+  "name": "remote-mcp-server",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 4314",
+    "deploy": "wrangler deploy",
+    "db:local": "wrangler d1 execute remote-mcp-db --local --file=schema.sql && wrangler d1 execute remote-mcp-db --local --file=seed.sql",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "client": "tsx scripts/client.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/client": "^2.4.0",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "agents": "^0.37.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.13.2",
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.176.2"
+  }
+}
