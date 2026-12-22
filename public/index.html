@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>remote-mcp-server — 自社のデータを、AI から安全に使えるようにする MCP サーバー</title>
+<meta name="description" content="Cloudflare Workers 上で動く、認証・権限つきのリモート MCP サーバーの見本。Claude などの AI から社内 FAQ・マニュアル・問い合わせを安全に使えます。ここからそのまま試せます。">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23000%27/%3E%3Cpath d=%27M7 22V10l9 8 9-8v12%27 fill=%27none%27 stroke=%27%234da3ff%27 stroke-width=%273%27/%3E%3C/svg%3E">
+<link rel="preload" as="image" href="/img/hero-1600.webp" imagesrcset="/img/hero-800.webp 800w, /img/hero-1600.webp 1600w" imagesizes="100vw">
+<style>
+:root{--bg:#000;--bg2:#0b0b0d;--card:#141416;--line:#2a2a2e;--fg:#f5f5f7;--sub:#a1a1a6;--accent:#4da3ff;--accent2:#7ee0c3;--r:22px;--ease:cubic-bezier(.2,.7,.2,1)}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
+body{background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",Meiryo,sans-serif;line-height:1.75;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+img{display:block;max-width:100%;height:auto}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+nav{position:fixed;inset:0 0 auto 0;z-index:50;height:52px;display:flex;align-items:center;background:rgba(0,0,0,.55);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid rgba(255,255,255,.08)}
+nav .wrap{display:flex;align-items:center;justify-content:space-between;width:100%}
+nav b{font-size:15px;letter-spacing:.02em}
+nav ul{display:flex;gap:22px;list-style:none;padding:0;font-size:13px}
+nav a{text-decoration:none;color:var(--sub);transition:color .3s}
+nav a:hover{color:var(--fg)}
+@media(max-width:640px){nav ul li:nth-child(n+3){display:none}}
+.hero{position:relative;min-height:100svh;display:grid;place-items:center;text-align:center;overflow:hidden;isolation:isolate}
+.hero picture,.hero img{position:absolute;inset:-8% 0;width:100%;height:116%;object-fit:cover;z-index:-2;will-change:transform}
+.hero::after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at center,rgba(0,0,0,.2),rgba(0,0,0,.72)),linear-gradient(to bottom,transparent 60%,#000)}
+.hero h1{font-size:clamp(40px,8vw,92px);line-height:1.1;letter-spacing:-.02em;font-weight:800}
+.hero h1 span{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p.lead{font-size:clamp(17px,2.4vw,24px);color:#d2d2d7;max-width:720px;margin:22px auto 0}
+.cta{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:34px}
+.btn{display:inline-block;padding:13px 26px;border-radius:999px;font-size:16px;text-decoration:none;transition:transform .3s var(--ease),background .3s,box-shadow .3s}
+.btn.primary{background:var(--accent);color:#001a33;font-weight:700}
+.btn.ghost{border:1px solid rgba(255,255,255,.35);color:var(--fg)}
+.btn:hover{transform:translateY(-2px) scale(1.03);box-shadow:0 10px 30px rgba(77,163,255,.25)}
+.scroll{position:absolute;bottom:26px;left:50%;translate:-50% 0;font-size:12px;color:var(--sub);letter-spacing:.2em;animation:bob 2.4s ease-in-out infinite}
+@keyframes bob{50%{translate:-50% 8px}}
+section{padding:clamp(80px,14vw,160px) 0}
+.eyebrow{color:var(--accent);font-weight:700;font-size:15px;letter-spacing:.08em}
+h2{font-size:clamp(32px,5.5vw,60px);line-height:1.2;letter-spacing:-.015em;font-weight:800;margin:10px 0 18px}
+.sub{color:var(--sub);font-size:clamp(16px,2vw,20px);max-width:680px}
+.reveal{opacity:0;transform:translateY(36px);transition:opacity .9s var(--ease),transform .9s var(--ease);transition-delay:var(--d,0s)}
+.reveal.in{opacity:1;transform:none}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;margin-top:48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:30px 26px;transition:transform .5s var(--ease),border-color .3s}
+.card:hover{transform:translateY(-6px);border-color:#3a3a40}
+.card h3{font-size:20px;margin:6px 0 8px}
+.card p{color:var(--sub);font-size:15px}
+.card i{font-style:normal;font-size:30px}
+.photo{border-radius:28px;overflow:hidden;margin-top:56px;position:relative}
+.photo img{width:100%;aspect-ratio:21/9;object-fit:cover}
+.photo figcaption{position:absolute;left:22px;bottom:16px;font-size:12px;color:#ddd;text-shadow:0 1px 6px #000}
+/* sticky: スクロールに合わせて切り替わる */
+.story{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:start}
+.story .stick{position:sticky;top:84px;border-radius:28px;overflow:hidden}
+.story .stick img{width:100%;aspect-ratio:4/5;object-fit:cover;transition:transform 1.2s var(--ease)}
+.story .stick .badge{position:absolute;left:18px;top:18px;background:rgba(0,0,0,.6);backdrop-filter:blur(10px);padding:6px 14px;border-radius:99px;font-size:13px}
+.step{min-height:58vh;display:flex;flex-direction:column;justify-content:center;opacity:.28;transition:opacity .6s}
+.step.on{opacity:1}
+.step .n{font-size:64px;font-weight:800;color:var(--accent);line-height:1}
+.step h3{font-size:clamp(24px,3.4vw,34px);margin:8px 0}
+.step p{color:var(--sub)}
+@media(max-width:820px){.story{grid-template-columns:1fr}.story .stick{position:relative;top:0}.step{min-height:auto;opacity:1;padding:26px 0}}
+/* 試す */
+.try{background:var(--bg2);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:26px;margin-top:40px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+input[type=text]{flex:1;min-width:200px;background:#0a0a0c;border:1px solid #38383d;color:var(--fg);padding:13px 16px;border-radius:12px;font:inherit;font-size:16px}
+input[type=text]:focus{outline:2px solid var(--accent);outline-offset:1px}
+button.run{background:var(--accent);color:#001a33;border:0;font-weight:700;padding:13px 22px;border-radius:12px;font:inherit;font-weight:700;cursor:pointer;transition:transform .2s,opacity .2s}
+button.run:hover{transform:scale(1.04)}button.run:disabled{opacity:.5}
+button.alt{background:transparent;color:var(--fg);border:1px solid #4a4a50}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.chip{border:1px solid #38383d;background:transparent;color:var(--sub);padding:6px 14px;border-radius:99px;font:inherit;font-size:14px;cursor:pointer;transition:all .25s}
+.chip:hover{color:var(--fg);border-color:var(--accent)}
+pre{background:#050506;border:1px solid var(--line);border-radius:14px;padding:18px;overflow:auto;font:13.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#d6e4ff;margin-top:16px;white-space:pre-wrap;word-break:break-all}
+.res{min-height:84px}
+.hint{font-size:13px;color:var(--sub);margin-top:12px}
+/* 接続 */
+.connect{position:relative;overflow:hidden;isolation:isolate}
+.connect .bg{position:absolute;inset:0;z-index:-2}
+.connect .bg img{width:100%;height:100%;object-fit:cover;object-position:center 40%;will-change:transform}
+.connect::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(0,0,0,.92),rgba(0,0,0,.7))}
+.tabs{display:flex;gap:6px;margin:30px 0 0;flex-wrap:wrap}
+.tab{background:rgba(255,255,255,.08);color:var(--sub);border:0;padding:9px 18px;border-radius:99px;font:inherit;font-size:14px;cursor:pointer;transition:all .25s}
+.tab[aria-selected=true]{background:var(--fg);color:#000}
+.codebox{position:relative}
+.copy{position:absolute;top:26px;right:10px;font-size:12px;padding:5px 12px;background:#222;color:var(--fg);border:1px solid #444;border-radius:8px;cursor:pointer}
+/* ツール表 */
+.tools{margin-top:44px;border-top:1px solid var(--line)}
+.tool{display:grid;grid-template-columns:200px 1fr auto;gap:18px;padding:20px 4px;border-bottom:1px solid var(--line);align-items:center;transition:background .3s,padding .3s}
+.tool:hover{background:rgba(255,255,255,.03);padding-left:14px}
+.tool code{font:600 16px ui-monospace,Menlo,monospace;color:var(--accent2)}
+.tool span.d{color:var(--sub);font-size:15px}
+.scope{font:12px ui-monospace,Menlo,monospace;border:1px solid #3a3a40;border-radius:99px;padding:3px 12px;color:var(--sub);white-space:nowrap}
+.scope.w{border-color:#8a5a2b;color:#ffb36b}
+@media(max-width:700px){.tool{grid-template-columns:1fr;gap:4px}}
+.sec{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center}
+.sec img{border-radius:28px;width:100%;aspect-ratio:4/3;object-fit:cover}
+.sec ul{list-style:none;padding:0;margin-top:22px;display:grid;gap:14px}
+.sec li{padding-left:28px;position:relative;color:#d2d2d7}
+.sec li::before{content:"✓";position:absolute;left:0;color:var(--accent2);font-weight:800}
+@media(max-width:820px){.sec{grid-template-columns:1fr}}
+footer{padding:60px 0 80px;border-top:1px solid var(--line);color:var(--sub);font-size:14px}
+footer a{color:var(--fg)}
+footer p+p{margin-top:8px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.reveal{opacity:1;transform:none}.step{opacity:1}.hero img,.connect .bg img{transform:none!important}}
+</style>
+</head>
+<body>
+<nav aria-label="メニュー"><div class="wrap"><b>remote-mcp-server</b>
+<ul><li><a href="#what">できること</a></li><li><a href="#try">試す</a></li><li><a href="#connect">接続方法</a></li><li><a href="#tools">ツール</a></li><li><a href="https://github.com/afdpfrss/remote-mcp-server">GitHub</a></li></ul></div></nav>
+
+<header class="hero">
+  <picture>
+    <source type="image/webp" srcset="/img/hero-800.webp 800w, /img/hero-1600.webp 1600w" sizes="100vw">
+    <img src="/img/hero-1600.webp" width="1600" height="1068" alt="青い光に照らされたサーバーラックの列" fetchpriority="high" id="heroimg">
+  </picture>
+  <div class="wrap">
+    <p class="eyebrow">MCP SERVER on CLOUDFLARE WORKERS</p>
+    <h1>自社のデータを、<br><span>AI から安全に。</span></h1>
+    <p class="lead">FAQ・マニュアル・問い合わせを、Claude などの AI がそのまま使える。認証と権限つきで、クラウドに置いて、チームで共有できる。</p>
+    <div class="cta"><a class="btn primary" href="#try">いますぐ試す</a><a class="btn ghost" href="#connect">接続方法を見る</a></div>
+  </div>
+  <div class="scroll">SCROLL</div>
+</header>
+
+<main>
+<section id="what">
+  <div class="wrap">
+    <p class="eyebrow reveal">できること</p>
+    <h2 class="reveal">ファイルを貼らずに、<br>聞くだけで答えが返ってくる。</h2>
+    <p class="sub reveal">MCP(Model Context Protocol)は、AI とデータをつなぐ共通の仕組みです。この作品は、それを URL で公開し、持っている権限の範囲だけを AI に見せます。</p>
+    <div class="cards">
+      <div class="card reveal"><i>🔎</i><h3>社内の FAQ・マニュアルを検索</h3><p>「返品の期限は?」と聞けば、AI が FAQ を探して答えます。日本語の検索に対応。</p></div>
+      <div class="card reveal" style="--d:.1s"><i>🔐</i><h3>トークンごとの権限</h3><p>読み取りだけのトークン、書き込みもできるトークン。持たない権限のツールは一覧にも出ません。</p></div>
+      <div class="card reveal" style="--d:.2s"><i>🧾</i><h3>操作ログつき</h3><p>誰が・いつ・どのツールを呼んだかを記録。質問の中身は残しません。</p></div>
+    </div>
+    <figure class="photo reveal"><img src="/img/office-1600.webp" srcset="/img/office-800.webp 800w, /img/office-1600.webp 1600w" sizes="(max-width:1080px) 100vw, 1080px" width="1600" height="1075" loading="lazy" alt="明るく広いオフィス" data-parallax="0.06"><figcaption>写真: Pexels(撮影者は GitHub の CREDITS.md)</figcaption></figure>
+  </div>
+</section>
+
+<section id="how" style="padding-top:0">
+  <div class="wrap">
+    <p class="eyebrow reveal">しくみ</p>
+    <h2 class="reveal">3 ステップで、安全に答える。</h2>
+    <div class="story" style="margin-top:50px">
+      <div class="stick reveal"><img src="/img/desk-1600.webp" srcset="/img/desk-800.webp 800w, /img/desk-1600.webp 1600w" sizes="(max-width:820px) 100vw, 520px" width="1600" height="1067" loading="lazy" alt="植物のある明るい作業机" id="storyimg"><span class="badge" id="storybadge">① 質問</span></div>
+      <div>
+        <div class="step on" data-badge="① 質問"><div class="n">1</div><h3>AI が質問を受ける</h3><p>Claude などの AI が、あなたの質問に合うツール(例: <code>search_faq</code>)を選び、サーバーを呼びます。</p></div>
+        <div class="step" data-badge="② 認証と権限"><div class="n">2</div><h3>トークンと権限を確かめる</h3><p>Bearer トークンがなければ 401。あっても、権限のないツールは実行できません。</p></div>
+        <div class="step" data-badge="③ 答え"><div class="n">3</div><h3>データから答えを返す</h3><p>Cloudflare D1 のデータを検索して AI に返し、操作を監査ログに残します。</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="try" class="try">
+  <div class="wrap">
+    <p class="eyebrow reveal">試す</p>
+    <h2 class="reveal">このページから、そのまま動かせます。</h2>
+    <p class="sub reveal">下のボタンは、いま公開している <code>/mcp</code> を本当に呼びます(読み取り専用のデモトークン・架空の会社のデータ)。</p>
+    <div class="panel reveal">
+      <label for="q" style="font-weight:700">search_faq に質問する</label>
+      <div class="chips" id="chips"><button class="chip" type="button">返品の期限</button><button class="chip" type="button">返金の上限</button><button class="chip" type="button">保証期間</button></div>
+      <div class="row"><input id="q" type="text" value="返品の期限" maxlength="100" autocomplete="off"><button class="run" id="runSearch" type="button">実行</button><button class="run alt" id="runList" type="button">ツール一覧を取得</button></div>
+      <pre class="res" id="out" aria-live="polite">ここに結果が出ます。</pre>
+      <p class="hint">デモトークンでは書き込み系のツール(create_inquiry など)は一覧に出ません。トークンなしで呼ぶと 401 になります。</p>
+    </div>
+  </div>
+</section>
+
+<section id="connect" class="connect">
+  <div class="bg"><img src="/img/code-1600.webp" srcset="/img/code-800.webp 800w, /img/code-1600.webp 1600w" sizes="100vw" width="1600" height="2400" loading="lazy" alt="暗い部屋でコードが映るノートパソコン" data-parallax="0.08"></div>
+  <div class="wrap">
+    <p class="eyebrow reveal">接続方法</p>
+    <h2 class="reveal">1 行で、AI につなぐ。</h2>
+    <p class="sub reveal">URL は <code>https://remote-mcp-server.suno12.workers.dev/mcp</code>。トークンはデモ用(読み取り専用)です。</p>
+    <div class="tabs reveal" role="tablist">
+      <button class="tab" role="tab" aria-selected="true" data-t="cc">Claude Code</button>
+      <button class="tab" role="tab" aria-selected="false" data-t="cd">Claude Desktop</button>
+      <button class="tab" role="tab" aria-selected="false" data-t="cu">curl</button>
+    </div>
+    <div class="codebox reveal"><button class="copy" type="button" id="copy">コピー</button><pre id="code"></pre></div>
+    <p class="hint">claude.ai のカスタムコネクタは OAuth 前提のため、この Bearer 方式では直接つなげません(OAuth 版は別途ご相談ください)。</p>
+  </div>
+</section>
+
+<section id="tools">
+  <div class="wrap">
+    <p class="eyebrow reveal">ツールの一覧</p>
+    <h2 class="reveal">6 つのツール。権限で出し分け。</h2>
+    <p class="sub reveal">トークンが持つスコープに応じて、使えるツールだけが AI に見えます。</p>
+    <div class="tools reveal">
+      <div class="tool"><code>search_faq</code><span class="d">日本語の質問で FAQ を検索(関連度順)</span><span class="scope">faq:read</span></div>
+      <div class="tool"><code>list_manuals</code><span class="d">マニュアルの一覧と章の見出し</span><span class="scope">manual:read</span></div>
+      <div class="tool"><code>get_manual</code><span class="d">マニュアルを取得(章の指定も可)</span><span class="scope">manual:read</span></div>
+      <div class="tool"><code>search_manual</code><span class="d">マニュアル全体から該当する章を探す</span><span class="scope">manual:read</span></div>
+      <div class="tool"><code>create_inquiry</code><span class="d">解決しない問い合わせを登録(優先度つき)</span><span class="scope w">inquiry:write</span></div>
+      <div class="tool"><code>get_inquiry</code><span class="d">受付番号で状況を確認</span><span class="scope">inquiry:read</span></div>
+    </div>
+  </div>
+</section>
+
+<section style="padding-top:0">
+  <div class="wrap sec">
+    <div class="reveal"><img src="/img/rack-1600.webp" srcset="/img/rack-800.webp 800w, /img/rack-1600.webp 1600w" sizes="(max-width:820px) 100vw, 520px" width="1600" height="1068" loading="lazy" alt="サーバー機器のクローズアップ"></div>
+    <div class="reveal" style="--d:.1s"><p class="eyebrow">セキュリティ</p><h2 style="font-size:clamp(28px,4vw,44px)">任せても大丈夫な作りに。</h2>
+      <ul><li>トークンは SHA-256 のハッシュだけを保存。漏えいしても元の値は分からない</li><li>権限のないツールは登録されない(直接呼んでも実行不可)</li><li>入力は Zod で検証。SQL はバインド変数のみ</li><li>監査ログに入力の中身は残さない</li></ul></div>
+  </div>
+</section>
+</main>
+
+<footer><div class="wrap">
+  <p>個人制作(Suno12)。設計・実装に Claude Code(AI)を活用しています。サンプルデータはすべて架空(架空の会社「ミライ家電株式会社」)です。</p>
+  <p><a href="https://github.com/afdpfrss/remote-mcp-server">ソースコード(GitHub)</a> ・ 写真は <a href="https://www.pexels.com/">Pexels</a>(撮影者は GitHub の CREDITS.md に記載)・ 無料枠で公開しているため、上限を超えるとその日は止まります。</p>
+</div></footer>
+
+<script>
+(function(){
+  var URL_MCP = location.origin + "/mcp";
+  var TOKEN = "mcp_uqJRH5eamOAE6ffD43q-UxYcHaWVeYYZd0tfi2no9rs"; // 読み取り専用のデモトークン(README にも掲載)
+  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var $ = function(s){return document.querySelector(s)};
+
+  // フェードイン
+  var io = new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}})},{threshold:.15});
+  document.querySelectorAll(".reveal").forEach(function(el){io.observe(el)});
+
+  // sticky の切り替え
+  var steps = [].slice.call(document.querySelectorAll(".step"));
+  var so = new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){steps.forEach(function(s){s.classList.toggle("on",s===e.target)});$("#storybadge").textContent=e.target.dataset.badge;var img=$("#storyimg");if(!reduce)img.style.transform="scale("+(1+steps.indexOf(e.target)*.06)+")"}})},{rootMargin:"-45% 0px -45% 0px"});
+  steps.forEach(function(s){so.observe(s)});
+
+  // 視差(パララックス)
+  var hero = $("#heroimg"), px = [].slice.call(document.querySelectorAll("[data-parallax]")), tick = false;
+  function par(){tick=false;var y=scrollY;
+    if(y<innerHeight*1.2) hero.style.transform="translate3d(0,"+(y*.25)+"px,0) scale("+(1+Math.min(y,800)/8000)+")";
+    px.forEach(function(el){var r=el.parentElement.getBoundingClientRect();if(r.bottom<0||r.top>innerHeight)return;el.style.transform="translate3d(0,"+((r.top+r.height/2-innerHeight/2)*-parseFloat(el.dataset.parallax))+"px,0) scale(1.12)"})}
+  if(!reduce){addEventListener("scroll",function(){if(!tick){tick=true;requestAnimationFrame(par)}},{passive:true});par()}
+
+  // 接続方法のタブ
+  var codes = {
+    cc:'claude mcp add --transport http mirai-demo '+URL_MCP+' \\\n  --header "Authorization: Bearer '+TOKEN+'"\n# 接続後に「返品の期限を FAQ で調べて」と聞くと search_faq が呼ばれます',
+    cd:'{\n  "mcpServers": {\n    "mirai-demo": {\n      "command": "npx",\n      "args": ["-y", "mcp-remote", "'+URL_MCP+'",\n               "--header", "Authorization: Bearer ${MCP_TOKEN}"],\n      "env": { "MCP_TOKEN": "'+TOKEN+'" }\n    }\n  }\n}',
+    cu:'curl -s -X POST '+URL_MCP+' \\\n  -H "Authorization: Bearer '+TOKEN+'" \\\n  -H "content-type: application/json" -H "accept: application/json, text/event-stream" \\\n  -d \'{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_faq","arguments":{"query":"返品の期限"}}}\''
+  };
+  var cur = "cc";
+  function showCode(){$("#code").textContent = codes[cur]}
+  document.querySelectorAll(".tab").forEach(function(t){t.addEventListener("click",function(){cur=t.dataset.t;document.querySelectorAll(".tab").forEach(function(x){x.setAttribute("aria-selected",x===t?"true":"false")});showCode()})});
+  showCode();
+  $("#copy").addEventListener("click",function(){var b=this;navigator.clipboard.writeText(codes[cur]).then(function(){b.textContent="コピーしました";setTimeout(function(){b.textContent="コピー"},1600)})});
+
+  // 実際に /mcp を呼ぶ
+  var out = $("#out");
+  async function rpc(method, params){
+    var res = await fetch(URL_MCP,{method:"POST",headers:{"authorization":"Bearer "+TOKEN,"content-type":"application/json","accept":"application/json, text/event-stream"},body:JSON.stringify({jsonrpc:"2.0",id:Date.now(),method:method,params:params})});
+    var raw = await res.text();
+    if(!res.ok) return "HTTP "+res.status+"\n"+raw;
+    var line = raw.charAt(0)==="{" ? raw : (raw.split("\n").find(function(l){return l.indexOf("data:")===0})||"").slice(5);
+    try{return JSON.parse(line)}catch(e){return raw}
+  }
+  function run(fn, btn){btn.disabled=true;out.textContent="呼び出し中...";fn().then(function(r){out.textContent=typeof r==="string"?r:JSON.stringify(r,null,2)}).catch(function(e){out.textContent="失敗しました: "+e}).finally(function(){btn.disabled=false})}
+  $("#runSearch").addEventListener("click",function(){var q=$("#q").value.trim();if(!q){out.textContent="質問を入力してください。";return}
+    run(async function(){var r=await rpc("tools/call",{name:"search_faq",arguments:{query:q}});
+      return r.result&&r.result.content?r.result.content[0].text:r},this)});
+  $("#runList").addEventListener("click",function(){run(async function(){var r=await rpc("tools/list",{});return r.result?{tools:r.result.tools.map(function(t){return t.name})}:r},this)});
+  document.querySelectorAll(".chip").forEach(function(c){c.addEventListener("click",function(){$("#q").value=c.textContent;$("#runSearch").click()})});
+})();
+</script>
+</body>
+</html>

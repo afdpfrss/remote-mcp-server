@@ -2,12 +2,19 @@
 
 自社のデータ(FAQ・マニュアル・問い合わせ)を、Claude などの AI から**安全に**使えるようにする、Cloudflare Workers 上のリモート MCP サーバーの見本です。トークン認証、権限(スコープ)ごとのツール出し分け、操作ログまで入っています。
 
+**紹介ページ**: https://remote-mcp-server.suno12.workers.dev/ (何ができるか・仕組み・その場で試せる画面・接続方法・ツール一覧。スマホ対応、動きを減らす設定にも対応)
+
+![紹介ページ(トップ)](docs/images/page-hero.jpg)
+![紹介ページ(仕組み・スクロールで切り替わる)](docs/images/page-how.jpg)
+![紹介ページ(接続方法)](docs/images/page-connect.jpg)
+
 ![MCP Inspector から接続してツール一覧を表示](docs/images/01-inspector-tools.png)
 ![search_faq を呼んで、FAQ が返ってくる](docs/images/02-search-faq.png)
 
 ## ライブデモ(誰でも試せます)
 
-- URL: **https://remote-mcp-server.suno12.workers.dev/mcp**(Cloudflare Workers + D1 に公開中)
+- 紹介ページ: **https://remote-mcp-server.suno12.workers.dev/**(ページの「試す」で、このデモを実際に呼べます)
+- MCP の URL: **https://remote-mcp-server.suno12.workers.dev/mcp**(Cloudflare Workers + D1 に公開中)
 - 読み取り専用のデモトークン(FAQ・マニュアルの検索だけ。架空データ・公開前提): `mcp_uqJRH5eamOAE6ffD43q-UxYcHaWVeYYZd0tfi2no9rs`
 - トークンなしは 401、デモトークンでは書き込み系のツール(`create_inquiry` など)は一覧に出ません
 
@@ -46,7 +53,8 @@ curl -s -X POST https://remote-mcp-server.suno12.workers.dev/mcp \
 | 権限設計(スコープ) | トークンごとに使えるツールを制限。持っていない権限のツールは一覧にも出ない |
 | 監査ログ | 誰が・いつ・どのツールを呼んだかを記録(入力の中身は残さない) |
 | Zod による入力検証 | 件数・文字数・受付番号の形式を検証し、SQL にはバインド変数だけで渡す |
-| Vitest + Workers ランタイムでのテスト | 認証・権限・各ツール・監査ログを 16 件のテストで確認 |
+| Vitest + Workers ランタイムでのテスト | 認証・権限・各ツール・監査ログ・紹介ページとの整合を 22 件のテストで確認 |
+| Workers の静的アセット(無料) | 紹介ページ(`public/`)を Worker と同じデプロイで配信。HTML/CSS/JS だけ・外部 CDN なし。写真は WebP+srcset。Lighthouse はモバイルで 4 項目とも 100(2026-12-22 測定) |
 
 ## 機能一覧
 
@@ -94,6 +102,7 @@ flowchart LR
   end
 ```
 
+- `public/index.html` — 紹介ページ(`/`)。`public/img/` は Pexels の写真([CREDITS.md](CREDITS.md))。静的アセットとして配信され、`/mcp` と `/health` だけ Worker が処理
 - `src/index.ts` — 入口。`/mcp` で認証し、通ったら MCP ハンドラへ渡す
 - `src/auth.ts` — Bearer トークンをハッシュ化して D1 と照合
 - `src/server.ts` — ツール定義。トークンのスコープに応じて登録するツールを変える。呼び出しは監査ログに記録
@@ -162,11 +171,11 @@ npx tsx scripts/issue-token.ts support-team "faq:read manual:read inquiry:write 
 ## テスト
 
 ```bash
-npm test          # Vitest(Workers ランタイム上)16 件
+npm test          # Vitest(Workers ランタイム上)22 件
 npm run typecheck # 型チェック
 ```
 
-確かめた内容: トークンなし・不正・失効で 401 / DB に平文のトークンがない / 読み取り専用トークンには書き込みツールが見えず、直接呼んでも登録されない / 日本語の検索(返品の期限、返金の上限など)/ 存在しないマニュアルのエラー / 空の検索語・不正な受付番号の拒否 / 登録した問い合わせを確認できる / 監査ログに入力内容が残らない。さらに `wrangler dev`(ポート 4314)で起動し、MCP SDK のクライアント(`npm run client`)と MCP Inspector から、実際にツールを呼んで結果を確認しました(スクリーンショットは `docs/images/`)。
+確かめた内容: トークンなし・不正・失効で 401 / DB に平文のトークンがない / 読み取り専用トークンには書き込みツールが見えず、直接呼んでも登録されない / 日本語の検索(返品の期限、返金の上限など)/ 存在しないマニュアルのエラー / 空の検索語・不正な受付番号の拒否 / 登録した問い合わせを確認できる / 監査ログに入力内容が残らない。紹介ページについては、ツール一覧が `server.ts` の登録と一致すること・参照する画像がすべて存在すること・外部スクリプトがないこと・alt と幅高さがあること、`/health` と `/mcp` の 401 が変わっていないことをテストしています。デプロイ後に実ブラウザ(Chrome)で、ページの「試す」から `search_faq` とツール一覧が動くこと、コンソールにエラーがないこと、スマホ幅で横にはみ出さないことも確認しました。さらに `wrangler dev`(ポート 4314)で起動し、MCP SDK のクライアント(`npm run client`)と MCP Inspector から、実際にツールを呼んで結果を確認しました(スクリーンショットは `docs/images/`)。
 
 ## 制作について
 

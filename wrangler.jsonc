@@ -12,5 +12,7 @@
       "database_id": "7f364997-49b2-4f11-a8d1-b612d7325b29"
     }
   ],
+  // 紹介ページ(/)は静的ファイルとして配信(無料)。/mcp と /health は Worker が処理
+  "assets": { "directory": "./public" },
   "observability": { "enabled": true }
 }

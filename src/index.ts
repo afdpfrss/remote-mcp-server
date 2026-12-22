@@ -6,7 +6,8 @@ export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
-    if (url.pathname === "/" || url.pathname === "/health") {
+    // "/" は紹介ページ(public/index.html)。静的ファイルが先に返すので、ここには来ない
+    if (url.pathname === "/health") {
       return Response.json({ name: "mirai-support-mcp", mcp: "/mcp", auth: "Bearer token" });
     }
 
