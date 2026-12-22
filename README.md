@@ -181,4 +181,4 @@ npm run typecheck # 型チェック
 
 個人制作(Suno12)。設計・実装に Claude Code(AI)を活用しています。Cloudflare Workers(無料プラン)に実際にデプロイして動作を確認しています(上のライブデモ)。ご依頼は、クラウドワークス / ランサーズ / ココナラの Suno12 までお願いします。
 
-ライセンス: MIT(依存: `agents` MIT、`@modelcontextprotocol/server`・`client` Apache-2.0、`zod` MIT)
+ライセンス: 閲覧のみ・無断利用禁止(`LICENSE` を参照)。依存ライブラリのライセンス: `agents` MIT、`@modelcontextprotocol/server`・`client` Apache-2.0、`zod` MIT
