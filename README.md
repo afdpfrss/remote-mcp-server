@@ -5,6 +5,28 @@
 ![MCP Inspector から接続してツール一覧を表示](docs/images/01-inspector-tools.png)
 ![search_faq を呼んで、FAQ が返ってくる](docs/images/02-search-faq.png)
 
+## ライブデモ(誰でも試せます)
+
+- URL: **https://remote-mcp-server.suno12.workers.dev/mcp**(Cloudflare Workers + D1 に公開中)
+- 読み取り専用のデモトークン(FAQ・マニュアルの検索だけ。架空データ・公開前提): `mcp_uqJRH5eamOAE6ffD43q-UxYcHaWVeYYZd0tfi2no9rs`
+- トークンなしは 401、デモトークンでは書き込み系のツール(`create_inquiry` など)は一覧に出ません
+
+```bash
+# Claude Code から接続
+claude mcp add --transport http mirai-demo https://remote-mcp-server.suno12.workers.dev/mcp \
+  --header "Authorization: Bearer mcp_uqJRH5eamOAE6ffD43q-UxYcHaWVeYYZd0tfi2no9rs"
+# 接続後に「返品の期限を FAQ で調べて」と聞くと search_faq が呼ばれます
+
+# curl で直接
+curl -s -X POST https://remote-mcp-server.suno12.workers.dev/mcp \
+  -H "Authorization: Bearer mcp_uqJRH5eamOAE6ffD43q-UxYcHaWVeYYZd0tfi2no9rs" -H "content-type: application/json" -H "accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_faq","arguments":{"query":"返品の期限"}}}'
+```
+
+![デプロイ先での実行結果(401・ツール一覧・search_faq)](docs/images/03-live-demo.png)
+
+無料枠の範囲(Workers 無料プラン・D1 無料枠)で公開しています。枠を超えた場合は、その日は止まるだけです(課金されません)。
+
 > 題材は架空の会社「ミライ家電株式会社」の社内 FAQ・製品マニュアルです。**サンプルデータはすべて架空**で、実在の会社・製品とは関係ありません。
 
 ## こんな業務・ご依頼に
@@ -125,6 +147,8 @@ npx tsx scripts/issue-token.ts support-team "faq:read manual:read inquiry:write 
 # 表示された INSERT 文を --remote --command で実行。表示されたトークンを利用者に渡す
 ```
 
+公開デモの構成: 本番の D1 にはデモトークン(demo-reader / demo-support)を入れず、読み取り専用のトークン1つだけを登録しています。
+
 費用の目安: Workers と D1 の**無料枠**(Workers 1日 10 万リクエスト、D1 の読み取り・書き込みの無料枠あり。条件は変わるので公式の料金ページで確認)で、社内の小さな利用なら足ります。
 
 ## セキュリティ
@@ -146,6 +170,6 @@ npm run typecheck # 型チェック
 
 ## 制作について
 
-個人制作(Suno12)。設計・実装に Claude Code(AI)を活用しています。実際の Cloudflare へのデプロイは、この見本では行っていません(手順は上記)。ご依頼は、クラウドワークス / ランサーズ / ココナラの Suno12 までお願いします。
+個人制作(Suno12)。設計・実装に Claude Code(AI)を活用しています。Cloudflare Workers(無料プラン)に実際にデプロイして動作を確認しています(上のライブデモ)。ご依頼は、クラウドワークス / ランサーズ / ココナラの Suno12 までお願いします。
 
 ライセンス: MIT(依存: `agents` MIT、`@modelcontextprotocol/server`・`client` Apache-2.0、`zod` MIT)
